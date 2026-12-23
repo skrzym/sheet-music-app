@@ -1,6 +1,6 @@
 # Sheet Music
 
-A simple sheet music library and music stand for iPad. Add PDFs or photos, browse them as covers, and turn pages by tap, swipe or a page-turn pedal. It installs to the Home Screen and works offline.
+A simple sheet music library and music stand for iPad. Add PDFs or photos, browse them as covers, and turn pages by tap, swipe or a page-turn pedal. **Find keys** lights up the piano key for any note you tap. It installs to the Home Screen and works offline.
 
 Music stays on the device it is added to. Nothing is uploaded, and no sheet music belongs in this repository.
 

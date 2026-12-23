@@ -131,12 +131,31 @@ dialog p{color:var(--mute);margin:10px 0 0}#e-err{color:light-dark(#b3152f,#ff9a
 #wait{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;pointer-events:none;padding:24px;text-align:center}
 #hint{position:absolute;inset:0;display:grid;grid-template:18% 1fr/32% 1fr;color:#fffaf0;font-size:20px;font-weight:600;text-align:center}
 #hint div{display:grid;place-items:center;background:#17110fe0;padding:12px;border:1px solid #fffaf055}#hint div:first-child{grid-column:1/3}
+#guide{position:absolute;left:0;right:0;bottom:0;background:#17110f;color:#fffaf0;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#play.guided #stage{bottom:var(--gh,230px)}#play.guided #bar,#play.guided #foot{display:none}
+#g-top{display:flex;align-items:center;gap:14px;min-height:56px}#g-name{font:600 40px/1 "Bodoni Moda",Didot,serif;min-width:1.4em;text-align:center}#g-say{flex:1;font-size:16px;line-height:1.35}
+#keys{display:block;width:100%;height:92px;margin:6px 0 10px}
+#g-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#guide button,#guide select{min-height:44px;border:0;border-radius:6px;background:#352a28;color:#fffaf0;padding:0 14px;font-size:16px}#guide button[aria-pressed=true]{background:#fffaf0;color:#17110f}#guide button:disabled{opacity:.4}
+#g-tools .sp{flex:1}
+.mark{position:absolute;border:3px solid #c81e3a;border-radius:50%;pointer-events:none}.mark b{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);background:#c81e3a;color:#fff;border-radius:5px;padding:1px 8px;font-size:18px}
 </style>
 <section id="play" hidden aria-label="Music stand">
   <div id="stage" tabindex="0" role="application" aria-label="Score. Arrow keys turn pages, Escape closes."></div>
   <div id="wait" role="status"></div>
-  <div id="bar"><button id="back">Library</button><div id="ptitle"></div><button id="mA"></button><button id="mB"></button><button id="trim">Trim margins</button><button id="heart">Favorite</button><button id="full">Full screen</button></div>
+  <div id="bar"><button id="back">Library</button><div id="ptitle"></div><button id="mA"></button><button id="mB"></button><button id="find">Find keys</button><button id="trim">Trim margins</button><button id="heart">Favorite</button><button id="full">Full screen</button></div>
   <div id="foot"><input id="jump" type="range" min="1" value="1" aria-label="Go to page"><span id="pno"></span></div>
+  <div id="guide" hidden aria-label="Key finder">
+    <div id="g-top"><div id="g-name"></div><div id="g-say" role="status"></div><button id="g-done">Done</button></div>
+    <svg id="keys" aria-hidden="true"></svg>
+    <div id="g-tools">
+      <button id="g-prev" aria-label="Previous page">◀</button><button id="g-next" aria-label="Next page">▶</button>
+      <select id="g-sig" aria-label="Sharps or flats at the start of each line"></select><span class="sp"></span>
+      <button id="g-down">Lower</button><button id="g-up">Higher</button>
+      <button id="g-flat" aria-label="Flat">♭</button><button id="g-nat" aria-label="Natural">♮</button><button id="g-sharp" aria-label="Sharp">♯</button>
+      <button id="g-clef">Bass clef</button>
+    </div>
+  </div>
   <div id="hint" hidden><div>Tap up here for the controls</div><div>Tap to go back</div><div>Tap to turn the page</div></div>
 </section>
 <div id="toast" role="status" hidden></div>
@@ -369,7 +388,7 @@ async function sheet(q){
   let e=c.cache.get(key);if(e)c.cache.delete(key);else e=paint(q.i.page,cropView(q,z));
   c.cache.set(key,e);
   while(c.cache.size>6){const[k,o]=c.cache.entries().next().value;c.cache.delete(k);o.then(v=>{if(!v.isConnected)v.width=0},()=>{})}
-  const cv=await e;cv.style.width=q.w+'px';cv.style.height=q.h+'px';return cv;
+  const cv=await e;cv._q=q;cv.style.width=q.w+'px';cv.style.height=q.h+'px';return cv;
 }
 const cropView=(q,z)=>{const v=q.i.page.getViewport({scale:z,offsetX:-q.b.x*z,offsetY:-q.b.y*z});return Object.assign(v,{width:q.b.w*z,height:q.b.h*z})};
 const parts=async n=>{const q=await place(n,stage.clientWidth,0,'w'),H=stage.clientHeight;return{q,H,n:q.h<=H+1?1:Math.ceil((q.h-.12*H)/(.88*H))}};
@@ -400,7 +419,7 @@ async function step(p,d){
 }
 async function show(p){
   const c=cur,kids=await layout(p);if(cur!==c)return;
-  pos=p;stage.replaceChildren(...kids);$('wait').textContent='';
+  pos=p;hit=null;stage.replaceChildren(...kids);if(guided)drawGuide();$('wait').textContent='';
   const{from,to}=c.piece,n=p.p-from+1,t=to-from+1;$('jump').value=n;$('pno').textContent=(mode()==='two'&&p.p<to?`${n}–${n+1}`:n)+' of '+t;
 }
 const run=f=>queue=queue.then(()=>cur&&f()).catch(e=>{console.error(e);if(cur){$('wait').textContent='This page could not be drawn. '+(e.message||'');loud(true)}});
@@ -427,7 +446,7 @@ async function play(id,page){
   if(!pref.get('hint'))$('hint').hidden=false;
 }
 function leave(){
-  const c=cur;if(!c)return;cur=null;clearTimeout(quietT);$('play').hidden=true;$('hint').hidden=true;$('lib').inert=false;document.body.style.overflow='';stage.replaceChildren();
+  const c=cur;if(!c)return;setGuide(false);cur=null;clearTimeout(quietT);$('play').hidden=true;$('hint').hidden=true;$('lib').inert=false;document.body.style.overflow='';stage.replaceChildren();
   lock?.release();lock=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   queue=queue.then(async()=>{for(const e of c.cache.values())await e.then(v=>v.width=0,()=>{});c.doc?.destroy()}).catch(()=>{});
   cards.get(c.piece.id)?.box.querySelector('.open').focus({preventScroll:true});
@@ -438,16 +457,16 @@ stage.onpointercancel=()=>dn=null;
 stage.onpointerup=e=>{
   if(!dn||!cur)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;dn=null;
   if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return turn(dx<0?1:-1);
-  if(Math.hypot(dx,dy)>30)return;const r=stage.getBoundingClientRect();
+  if(Math.hypot(dx,dy)>30)return;if(guided)return void findNote(e.clientX,e.clientY);const r=stage.getBoundingClientRect();
   if(e.clientY-r.top<r.height*.18){if($('play').classList.contains('quiet'))loud();else{clearTimeout(quietT);$('play').classList.add('quiet')}return}
   $('play').classList.add('quiet');turn(e.clientX-r.left<r.width*.32?-1:1);
 };
 $('hint').onclick=()=>{$('hint').hidden=true;pref.set('hint',1);stage.focus()};
 addEventListener('keydown',e=>{
-  if(!cur||e.metaKey||e.ctrlKey||e.altKey)return;const onBtn=e.target.closest?.('#bar button,#jump');
-  if(e.key==='Escape')return leave();if(e.key==='Tab')return loud();
+  if(!cur||e.metaKey||e.ctrlKey||e.altKey)return;const onBtn=e.target.closest?.('#bar button,#jump,#guide button,#guide select');
+  if(e.key==='Escape')return guided?setGuide(false):leave();if(e.key==='Tab')return guided?0:loud();
   const d={ArrowRight:1,ArrowDown:1,PageDown:1,' ':1,Enter:1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[e.key];
-  if(!d||(onBtn&&(e.key===' '||e.key==='Enter'||e.target===$('jump'))))return;
+  if(!d||(onBtn&&(onBtn.tagName==='SELECT'||e.key===' '||e.key==='Enter'||e.target===$('jump'))))return;
   e.preventDefault();if(e.repeat)return;if(!$('hint').hidden)$('hint').click();turn(d);
 });
 $('back').onclick=leave;$('mA').onclick=()=>setView(wide()?{land:'two'}:{port:'full'});$('mB').onclick=()=>setView(wide()?{land:'wide'}:{port:'half'});
@@ -457,6 +476,84 @@ $('jump').oninput=()=>{const v=+$('jump').value;$('pno').textContent=v;loud()};$
 $('full').hidden=!document.fullscreenEnabled||matchMedia('(display-mode:standalone)').matches;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('play').requestFullscreen().catch(()=>{$('full').hidden=true;toast('Full screen is not available here.')});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
 let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(cur?.doc){bar();run(()=>show({p:pos.p,k:0}));ahead()}},150)});ro.observe(stage);
+
+/* ---------- key finder: tap a printed note, see its piano key ---------- */
+var guided=false,hit=null; // hit: {step, treble, acc, n, staff, sure}
+const L='CDEFGAB',SEMI=[0,2,4,5,7,9,11],SHARPS='FCGDAEB',MARK={'-1':'♭',0:'',1:'♯'};
+/* A sharp grey copy of the page, 1600 px wide, for measuring staves. */
+const hires=async i=>i.hi??=(async()=>{const s=1600/i.all.w,c=await paint(i.page,i.page.getViewport({scale:s})),W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,g=new Uint8Array(W*H);for(let k=0;k<g.length;k++)g[k]=d[k*4]*.3+d[k*4+1]*.6+d[k*4+2]*.1<160?1:0;c.width=0;return{g,W,H,s}})();
+/* Staves crossing a narrow column around x: five evenly spaced dark rows. */
+function staves({g,W,H},x){
+  const half=95,x0=Math.max(0,Math.min(W-2*half,Math.round(x)-half)),x1=x0+2*half,p=new Float32Array(H);
+  for(let y=0;y<H;y++){let t=0;for(let k=x0;k<x1;k++)t+=g[y*W+k];p[y]=t/(2*half)}
+  const m=y=>Math.max(p[y-1]||0,p[y]||0,p[y+1]||0),fit=(y,d)=>{let lo=1,on=0,off=0;for(let i=0;i<5;i++){const v=m(Math.round(y+i*d));lo=Math.min(lo,v);on+=v}for(let i=0;i<4;i++)off+=p[Math.round(y+(i+.5)*d)]||0;return lo<.38?0:on/5+lo*.5-off/4*.8-Math.max(0,m(Math.round(y-d))+m(Math.round(y+5*d))-.9)*.4};
+  const all=[];for(let d=8;d<=30;d+=.25)for(let y=2;y+4*d<H-2;y++){if(m(y)<.38)continue;const v=fit(y,d);if(v>.62)all.push({y,d,v})}
+  all.sort((a,b)=>b.v-a.v);const out=[];
+  for(const a of all)if(!out.some(o=>a.y<o.y+4*o.d+o.d&&o.y<a.y+4*a.d+a.d)&&(!out.length||Math.abs(a.d/out[0].d-1)<.2))out.push(a);
+  for(const o of out){let sy=0,sx=0,sxy=0,sxx=0;for(let i=0;i<5;i++){const c=Math.round(o.y+i*o.d);let w=0,t=0;for(let k=c-3;k<=c+3;k++){w+=p[k]||0;t+=(p[k]||0)*k}const v=w?t/w:c;sy+=v;sx+=i;sxy+=i*v;sxx+=i*i}o.d=(5*sxy-sx*sy)/(5*sxx-sx*sx);o.y=(sy-o.d*sx)/5}
+  return out.sort((a,b)=>a.y-b.y);
+}
+/* How much a spot looks like a notehead, filled or hollow. */
+function head({g,W,H},cx,cy,d){
+  const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?g[(y|0)*W+(x|0)]:0,rx=.66*d,ry=.52*d,c=Math.cos(.35),s=Math.sin(.35);let a=0,an=0,r=0,rn=0,q=0,qn=0,o=0,on=0;
+  for(let v=-1.5;v<=1.5;v+=.125)for(let u=-1.6;u<=1.6;u+=.125){const t=Math.hypot(u,v),b=at(cx+u*rx*c+v*ry*s,cy-u*rx*s+v*ry*c);if(t<=.9){a+=b;an++;if(t<=.42){q+=b;qn++}else if(t>.6){r+=b;rn++}}else if(t>1.2&&t<1.6){o+=b;on++}}
+  a/=an;r/=rn;q/=qn;o/=on;return Math.max(a,q<.6?r*.93:0)-.55*o;
+}
+/* Penalty for a note outside the staff whose short ledger lines are missing. */
+function ledger({g,W},cx,q,k){
+  const rows=[];for(let j=-2;j>=k;j-=2)rows.push(j);for(let j=10;j<=k;j+=2)rows.push(j);if(!rows.length)return 0;let miss=0;
+  for(const j of rows){const y=Math.round(q.y+4*q.d-j*q.d/2);let b=0;for(let o=-2;o<=2;o++){let t=0,n=0;for(const side of[-1,1])for(let u=.72;u<=.86;u+=.07){t+=g[(y+o)*W+Math.round(cx+side*u*q.d)]||0;n++}b=Math.max(b,t/n)}miss+=1-b}
+  return .4*miss/rows.length;
+}
+async function findNote(X,Y){
+  const cv=[...stage.querySelectorAll('canvas')].find(c=>{const r=(c.closest('.slice')||c).getBoundingClientRect(),b=c.getBoundingClientRect();return Y>=r.top&&Y<=r.bottom&&X>=b.left&&X<=b.right&&Y>=b.top&&Y<=b.bottom});
+  const c=cur;if(!cv||!c)return;const q=cv._q,b=cv.getBoundingClientRect(),h=await hires(q.i);if(cur!==c||!cv.isConnected)return;
+  const x=(q.b.x+(X-b.left)/q.z)*h.s,y=(q.b.y+(Y-b.top)/q.z)*h.s,st=staves(h,x),far=s=>Math.max(s.y-y,y-(s.y+4*s.d),0)/s.d;
+  if(!st.length||Math.min(...st.map(far))>7){hit=null;drawGuide('No staff found there. Tap right on a note.');return}
+  /* Candidate noteheads near the finger, on every line and space of the closest staves. */
+  let best=null;
+  st.forEach((s,staff)=>{if(far(s)>7)return;const e=s.d/2;
+    for(let k=-14;k<=22;k++){const cy=s.y+4*s.d-k*e;if(Math.abs(cy-y)>1.9*s.d)continue;
+      const away=k<0?-k/2:k>8?(k-8)/2:0;
+      for(let cx=x-1.8*s.d;cx<=x+1.8*s.d;cx+=s.d/8){const f=head(h,cx,cy,s.d),v=f-.22*Math.hypot(cx-x,cy-y)/s.d-.02*away-ledger(h,cx,s,k);if(!best||v>best.v)best={v,f,cx,cy,step:k,staff,s}}}});
+  if(!best||best.f<.5){const staff=st.reduce((m,s,i)=>far(s)<far(st[m])?i:m,0),s=st[staff],step=Math.round((s.y+4*s.d-y)/(s.d/2));best={step,staff,s,cx:x,cy:s.y+4*s.d-step*s.d/2,f:0}}
+  const clefs=c.clefs??={},key=q.n+':'+Math.round(best.s.y/(6*best.s.d));
+  hit={step:best.step,treble:clefs[key]??best.staff%2===0,key,acc:null,sure:best.f>=.5};
+  const w=1.9*best.s.d/h.s*q.z,m=el('div',{className:'mark'},el('b')),sb=stage.getBoundingClientRect();
+  Object.assign(m.style,{width:w+'px',height:w+'px',left:b.left-sb.left+(best.cx/h.s-q.b.x)*q.z-w/2+'px',top:b.top-sb.top+(best.cy/h.s-q.b.y)*q.z-w/2+'px'});
+  stage.querySelector('.mark')?.remove();stage.append(m);drawGuide();
+}
+const sigOf=()=>cur?.piece.view?.sig||0;
+const pitch=()=>{const w=hit.step+(hit.treble?30:18),i=(w%7+7)%7,n=sigOf(),inKey=n>0?SHARPS.slice(0,n).includes(L[i])?1:0:n<0?SHARPS.slice(7+n).includes(L[i])?-1:0:0,acc=hit.acc??inKey;return{w,i,acc,midi:12*(Math.floor(w/7)+1)+SEMI[i]+acc}};
+const SPOT=['just left of a pair of black keys','between a pair of black keys','just right of a pair of black keys','just left of a group of three black keys','between the 1st and 2nd of three black keys','between the 2nd and 3rd of three black keys','just right of a group of three black keys'];
+const nth=n=>n+(n===1?'st':n===2?'nd':n===3?'rd':'th');
+function say({w,i,acc,midi}){
+  const d=w-28,side=d>0?'right':'left',a=Math.abs(d),where=!d?'middle C':a<=7?`${a} white ${a===1?'key':'keys'} ${side} of middle C`:`the ${nth(Math.floor(i===0?a/7:d>0?w/7-3:4-Math.floor(w/7)))} ${L[i]} ${side} of middle C`;
+  if(!acc)return(d?where[0].toUpperCase()+where.slice(1):'This is middle C')+`. ${L[i]} sits ${SPOT[i]}.`;
+  const white=SEMI.includes((midi%12+12)%12),dir=acc>0?'right':'left';
+  return`Find ${L[i]} (${where}), then play the ${white?'very next key':'black key'} just to its ${dir}.`;
+}
+function drawGuide(msg){
+  if(!guided)return;const p=hit&&pitch(),W=$('keys').clientWidth||800,H=92,k=W/52,names=k>=13,first=5; // 52 white keys, A0 to C8
+  let s='',b='';for(let j=0;j<52;j++){const w=j+first,i=w%7,m=12*(Math.floor(w/7)+1)+SEMI[i],on=p&&p.midi===m;
+    s+=`<rect x="${j*k+.5}" y="0" width="${k-1}" height="${H}" rx="2" fill="${on?'#e5304f':'#fffaf0'}"/>`;
+    if(names||i===0||on)s+=`<text x="${(j+.5)*k}" y="${H-8}" text-anchor="middle" font-size="${Math.min(14,Math.max(9,k*.72))}" font-weight="${i===0||on?700:400}" fill="${on?'#fff':i===0?'#17110f':'#6a5558'}">${L[i]}</text>`;
+    if(w===28)s+=`<circle cx="${(j+.5)*k}" cy="${H-30}" r="${Math.min(4,k*.3)}" fill="${on?'#fff':'#17110f'}"/>`;
+    if(j<51&&![2,6].includes(i))b+=`<rect x="${(j+1)*k-k*.31}" y="0" width="${k*.62}" height="56" rx="1.5" fill="${p&&p.midi===m+1?'#e5304f':'#17110f'}"/>`}
+  $('keys').setAttribute('viewBox',`0 0 ${W} ${H}`);$('keys').innerHTML=s+b;
+  const nm=p?L[p.i]+(MARK[p.acc]):'';$('g-name').textContent=nm;stage.querySelector('.mark b')?.replaceChildren(nm);
+  $('g-say').textContent=msg||(p?(hit.sure?'':'Best guess, no clear note there. ')+(p.midi<21||p.midi>108?'That is off the end of the piano. Try the other clef.':say(p)):'Tap any note on the page to see its key. The dot marks middle C.');
+  for(const[id,v]of[['g-flat',-1],['g-nat',0],['g-sharp',1]]){$(id).disabled=!p;$(id).setAttribute('aria-pressed',!!p&&p.acc===v)}
+  for(const id of['g-up','g-down','g-clef'])$(id).disabled=!p;$('g-clef').textContent=p&&!hit.treble?'Reading bass clef':'Reading treble clef';$('g-sig').value=sigOf();
+}
+function setGuide(on){if(guided===on)return;guided=on;$('guide').hidden=!on;$('play').classList.toggle('guided',on);if(on){$('play').classList.add('quiet');hit=null;drawGuide();$('play').style.setProperty('--gh',$('guide').offsetHeight+'px')}else stage.querySelector('.mark')?.remove();stage.focus()}
+$('g-sig').replaceChildren(...[0,1,2,3,4,5,6,7,-1,-2,-3,-4,-5,-6,-7].map(n=>el('option',{value:n,textContent:n?`${Math.abs(n)} ${n>0?'sharp':'flat'}${Math.abs(n)>1?'s':''} at line start`:'No sharps or flats at line start'})));
+$('g-sig').onchange=()=>{cur.piece={...cur.piece,view:{...cur.piece.view,sig:+$('g-sig').value}};store.put(cur.piece).catch(oops);if(hit)hit.acc=null;drawGuide()};
+$('find').onclick=()=>setGuide(true);$('g-done').onclick=()=>setGuide(false);$('g-prev').onclick=()=>turn(-1);$('g-next').onclick=()=>turn(1);
+for(const[id,v]of[['g-flat',-1],['g-nat',0],['g-sharp',1]])$(id).onclick=()=>{hit.acc=v;drawGuide()};
+$('g-up').onclick=()=>{hit.step++;hit.acc=null;hit.sure=true;drawGuide()};$('g-down').onclick=()=>{hit.step--;hit.acc=null;hit.sure=true;drawGuide()};
+$('g-clef').onclick=()=>{hit.treble=!hit.treble;cur.clefs[hit.key]=hit.treble;hit.acc=null;drawGuide()};
+const rg=new ResizeObserver(()=>{if(guided){$('play').style.setProperty('--gh',$('guide').offsetHeight+'px');drawGuide()}});rg.observe($('guide'));
 
 /* ---------- start ---------- */
 navigator.serviceWorker?.register('sw.js').catch(e=>console.warn('Offline use is off:',e));
