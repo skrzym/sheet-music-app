@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sheet music stand</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sheet Music">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#8f1d2f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:'Bodoni Moda';font-weight:600;src:url(vendor/title.woff2)}@font-face{font-family:'Instrument Sans';font-weight:400;src:url(vendor/text-400.woff2)}@font-face{font-family:'Instrument Sans';font-weight:500;src:url(vendor/text-500.woff2)}@font-face{font-family:'Instrument Sans';font-weight:600;src:url(vendor/text-600.woff2)}
+:root{color-scheme:light dark;--felt:light-dark(#8f1d2f,#3c0d16);--deep:light-dark(#74142a,#2a080f);--ivory:#fffaf0;--soft:light-dark(#f6d3d0,#dba9a9);--panel:light-dark(#fff,#1d1617);--ink:light-dark(#1b1214,#f6ecea);--mute:light-dark(#6a5558,#bca5a6);--line:light-dark(#dccfcf,#4a3a3c);--key:#17110f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--felt);color:var(--ivory);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2{font-family:"Bodoni Moda",Didot,"Times New Roman",serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;padding:0 16px;cursor:pointer;font-weight:500;touch-action:manipulation}
+:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
+[hidden]{display:none!important}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#lib{min-height:100%;padding:max(20px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left))}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.top h1{font-size:clamp(32px,5vw,48px);flex:1 1 auto}
+.ivory{background:var(--ivory);color:var(--key)}.black{background:var(--key);color:var(--ivory)}
+.find{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.find input,.find select{height:46px;border:0;border-radius:6px;background:var(--deep);color:var(--ivory);padding:0 14px;font-size:16px}
+.find input{flex:1 1 220px}.find input::placeholder{color:var(--soft);opacity:1}.find select option{color:#000;background:#fff}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:14px 3px;scrollbar-width:none}
+#chips button{flex:none;background:var(--deep);color:var(--ivory)}#chips button[aria-pressed=true]{background:var(--ivory);color:var(--key)}
+</style>
+<main id="lib">
+  <header class="top">
+    <h1>Sheet music</h1>
+    <button id="more" class="black">Backup</button>
+    <button id="surprise" class="black" hidden>Surprise me</button>
+    <button id="add" class="ivory">Add music</button>
+  </header>
+  <input id="file" type="file" accept="application/pdf,.pdf,image/jpeg,image/png" multiple hidden>
+  <input id="zip" type="file" accept=".zip,application/zip" hidden>
+  <div id="tools" hidden>
+    <div class="find">
+      <input id="q" type="search" placeholder="Title, composer or tag" aria-label="Search your music" autocomplete="off">
+      <select id="sort" aria-label="Sort by"><option value="recent">Recently played</option><option value="title">Title</option><option value="composer">Composer</option><option value="added">Newest first</option></select>
+    </div>
+    <div id="chips" role="group" aria-label="Filters"></div>
+  </div>
+  <p id="note" role="status" hidden></p>
+
+<style>
+#note{background:var(--deep);padding:12px 16px;border-radius:6px;margin:16px 0}
+#wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(43%,188px),1fr));gap:30px 24px;margin-top:10px}
+.card{position:relative}
+.card .open{display:block;width:100%;padding:0;background:none;color:inherit;text-align:left;border-radius:2px}
+.sheet{display:block;aspect-ratio:17/22;background:#fff;overflow:hidden;box-shadow:0 1px 0 #0003,0 14px 22px -10px #0009;transition:transform .16s}
+.sheet img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.open:active .sheet{transform:scale(.975)}
+@media(hover:hover){.open:hover .sheet{transform:translateY(-5px)}}
+.name{display:block;font-weight:600;margin-top:12px;padding-right:44px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.by{display:block;color:var(--soft);font-size:15px;font-weight:400;padding-right:44px}
+.card .edit{position:absolute;right:-6px;bottom:auto;width:44px;padding:0;background:none;color:var(--ivory);display:grid;place-items:center}
+.card .fav{position:absolute;top:0;right:12px;width:20px;height:34px;background:#c81e3a;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+#empty{text-align:center;padding-top:4vh}#empty svg{width:min(100%,680px);margin:0 auto}#empty h2{font-size:clamp(28px,4vw,40px);margin:28px 0 10px}#empty p{max-width:50ch;margin:0 auto 20px;color:var(--soft)}
+</style>
+  <section id="empty" hidden>
+    <svg viewBox="0 0 680 330" aria-hidden="true"><g id="desk"></g></svg>
+    <h2>Your music desk is ready</h2>
+    <p>Add PDFs from your Files app, or photos of paper music. Photos chosen together become one piece, in the order you pick them.</p>
+    <button id="add2" class="ivory">Add your first piece</button>
+  </section>
+  <section id="wall" aria-label="Your pieces"></section>
+  <p id="none" hidden>Nothing matches. <button id="clear" class="ivory">Clear search and filters</button></p>
+</main>
+
+<style>
+dialog{border:0;border-radius:10px;background:var(--panel);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:24px;overflow:auto}
+dialog::backdrop{background:#1a0509b0}
+dialog h2{font-size:30px;margin-bottom:16px}
+dialog label{display:block;font-weight:500;font-size:15px;margin-top:14px}
+dialog input:not([type=radio]),dialog select{display:block;width:100%;height:46px;margin-top:5px;border:1px solid var(--line);border-radius:6px;background:transparent;padding:0 12px;font-size:16px}
+dialog select option{color:#000;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.row .go{flex:1;background:var(--felt);color:var(--ivory)}
+.plain{background:none;border:1px solid var(--line);color:var(--ink)}.danger{background:none;color:light-dark(#b3152f,#ff9aa5)}
+dialog p{color:var(--mute);margin:10px 0 0}#e-err{color:light-dark(#b3152f,#ff9aa5)}
+#toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--key);color:var(--ivory);padding:13px 20px;border-radius:8px;z-index:20;max-width:calc(100vw - 32px);box-shadow:0 6px 24px #0007}
+</style>
+<dialog id="edit" aria-labelledby="e-h"><form id="ef" method="dialog">
+  <h2 id="e-h">Piece details</h2>
+  <label>Title<input id="e-title" required autocomplete="off"></label>
+  <label>Composer<input id="e-composer" list="composers" autocomplete="off"></label><datalist id="composers"></datalist>
+  <div class="two">
+    <label>Difficulty<select id="e-level"><option value="">Not set</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+    <label>Status<select id="e-status"><option value="">Not set</option><option>Learning</option><option>Can play</option><option>Want to learn</option></select></label>
+  </div>
+  <label>Tags, separated by commas<input id="e-tags" placeholder="Christmas, calm" autocomplete="off"></label>
+  <div class="two">
+    <label>First page<input id="e-from" type="number" inputmode="numeric" min="1"></label>
+    <label>Last page<input id="e-to" type="number" inputmode="numeric" min="1"></label>
+  </div>
+  <p id="e-pages"></p><p id="e-err" role="alert" hidden></p>
+  <div class="row"><button class="go" value="save">Save</button><button type="button" class="plain" id="e-cancel">Cancel</button></div>
+  <div class="row"><button type="button" class="plain" id="e-split">Add another piece from this file</button><button type="button" class="danger" id="e-del">Delete piece</button></div>
+</form></dialog>
+
+<dialog id="menu" aria-labelledby="m-h"><h2 id="m-h">Backup</h2>
+  <p id="m-where"></p><p>A backup is one zip file with every PDF and all your details.</p>
+  <div class="row"><button class="go" id="m-back">Save a backup</button><button class="plain" id="m-rest">Restore a backup</button><button class="plain" id="m-close">Close</button></div>
+</dialog>
+<dialog id="ask" aria-labelledby="a-h"><h2 id="a-h"></h2><p id="a-p"></p><div class="row"><button class="go" id="a-yes"></button><button class="plain" id="a-no">Cancel</button></div></dialog>
+
+<style>
+#play{position:fixed;inset:0;background:#fff;color:#17110f;z-index:10;color-scheme:light}
+#stage{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;outline:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage canvas{position:absolute;display:block}
+.slice{position:absolute;left:0;right:0;overflow:hidden}
+.cut{position:absolute;left:0;right:0;height:3px;margin-top:-1px;background:#c81e3a}
+#bar,#foot{position:absolute;left:0;right:0;background:#17110f;color:#fffaf0;display:flex;align-items:center;gap:8px;transition:opacity .2s,visibility .2s}
+#bar{top:0;padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));flex-wrap:wrap}
+#foot{bottom:0;padding:8px 20px calc(8px + env(safe-area-inset-bottom));gap:16px}
+#foot input{flex:1;height:44px;accent-color:#e5485d}
+#play.quiet #bar,#play.quiet #foot{opacity:0;visibility:hidden}
+#bar button{background:#352a28;color:#fffaf0;padding:0 14px}#bar button[aria-pressed=true]{background:#fffaf0;color:#17110f}
+#ptitle{flex:1 1 140px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:6px}
+#wait{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;pointer-events:none;padding:24px;text-align:center}
+#hint{position:absolute;inset:0;display:grid;grid-template:18% 1fr/32% 1fr;color:#fffaf0;font-size:20px;font-weight:600;text-align:center}
+#hint div{display:grid;place-items:center;background:#17110fe0;padding:12px;border:1px solid #fffaf055}#hint div:first-child{grid-column:1/3}
+</style>
+<section id="play" hidden aria-label="Music stand">
+  <div id="stage" tabindex="0" role="application" aria-label="Score. Arrow keys turn pages, Escape closes."></div>
+  <div id="wait" role="status"></div>
+  <div id="bar"><button id="back">Library</button><div id="ptitle"></div><button id="mA"></button><button id="mB"></button><button id="trim">Trim margins</button><button id="heart">Favorite</button><button id="full">Full screen</button></div>
+  <div id="foot"><input id="jump" type="range" min="1" value="1" aria-label="Go to page"><span id="pno"></span></div>
+  <div id="hint" hidden><div>Tap up here for the controls</div><div>Tap to go back</div><div>Tap to turn the page</div></div>
+</section>
+<div id="toast" role="status" hidden></div>
+
+<script src="vendor/pdf.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const CDN='vendor/';
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.worker.min.js';
+const lib=(path,g)=>window[g]?Promise.resolve(window[g]):new Promise((ok,no)=>{const s=el('script',{src:CDN+path});s.onload=()=>ok(window[g]);s.onerror=()=>no(new Error('A needed part of the app could not load. Check your connection.'));document.head.append(s)});
+const pref={get(k){try{return localStorage.getItem('stand.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('stand.'+k,v)}catch{}}};
+let tt;const toast=(m,ms=3500)=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);if(ms)tt=setTimeout(()=>$('toast').hidden=true,ms)};
+const oops=e=>{console.error(e);toast(e?.message||'Something went wrong. Try again.',6000)};
+
+/* ---------- storage: the artifact's private store on claude.ai, or this browser when run on its own ---------- */
+const idb=new Promise((ok,no)=>{const r=indexedDB.open('music-stand',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files');r.result.createObjectStore('pieces')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});idb.catch(()=>{});
+const tx=async(s,mode,f)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(s,mode),r=f(t.objectStore(s));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error||new Error('This device is out of space.'))})};
+let pieces=[],cloud=null,downloads=null,ready=false;
+const chain={};
+const store={
+  async put(p){
+    const i=pieces.findIndex(x=>x.id===p.id);i<0?pieces.push(p):pieces[i]=p;draw();
+    if(!cloud)return tx('pieces','readwrite',s=>s.put(p,p.id));
+    const body=JSON.parse(JSON.stringify(p));
+    return chain[p.id]=(chain[p.id]||Promise.resolve()).catch(()=>{}).then(()=>cloud.db.doc('pieces/'+p.id).set(body));
+  },
+  async drop(p){
+    if(cloud)await cloud.db.doc('pieces/'+p.id).delete();else await tx('pieces','readwrite',s=>s.delete(p.id));
+    pieces=pieces.filter(x=>x.id!==p.id);draw();
+    const gone=[p.cover];if(!pieces.some(x=>x.file===p.file))gone.push(p.file);
+    for(const id of gone)if(id)this.dropFile(id);
+  },
+  async dropFile(id){try{if(cloud)await cloud.assets.delete(id);await tx('files','readwrite',s=>s.delete(id))}catch(e){console.warn(e)}},
+  async addFile(blob){
+    if(blob.size>32*1048576&&cloud)throw new Error('That file is over 32 MB. Compress or split it, then try again.');
+    const id=cloud?(await cloud.assets.upload(blob)).id:uid();
+    try{await tx('files','readwrite',s=>s.put(blob,id))}catch(e){if(!cloud)throw e}
+    return id;
+  },
+  async file(id){
+    let b;try{b=await tx('files','readonly',s=>s.get(id))}catch{}
+    if(b)return b;
+    if(!cloud)throw new Error('This score is missing from this device.');
+    const r=await fetch('/_blob/'+id);if(!r.ok)throw new Error('This score could not be downloaded. Check your connection.');
+    b=await r.blob();tx('files','readwrite',s=>s.put(b,id)).catch(()=>{});return b;
+  }
+};
+const covers={};
+const coverUrl=id=>covers[id]??=store.file(id).then(b=>URL.createObjectURL(b)).catch(e=>{delete covers[id];throw e});
+
+/* ---------- PDF helpers ---------- */
+const openPdf=async blob=>{
+  if(!window.pdfjsLib)throw new Error('The PDF reader could not load. Check your connection and reopen the app.');
+  try{return await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise}
+  catch(e){throw new Error(e.name==='PasswordException'?'That PDF is locked with a password. Save an unlocked copy, then add it.':'That PDF could not be read. It may be damaged.')}
+};
+const paint=async(page,vp)=>{const c=el('canvas',{width:Math.max(1,Math.round(vp.width)),height:Math.max(1,Math.round(vp.height))}),g=c.getContext('2d',{willReadFrequently:false});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await page.render({canvasContext:g,viewport:vp}).promise;return c};
+const makeCover=async(doc,n)=>{const page=await doc.getPage(n),w=page.getViewport({scale:1}).width,c=await paint(page,page.getViewport({scale:480/w}));return new Promise(r=>c.toBlob(r,'image/jpeg',.82))};
+const photosToPdf=async files=>{
+  const L=await lib('pdf-lib.min.js','PDFLib'),d=await L.PDFDocument.create();
+  for(const f of files){
+    const url=URL.createObjectURL(f),im=new Image();im.src=url;
+    try{await im.decode()}catch{throw new Error(f.name+' could not be opened as a photo.')}
+    const k=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=el('canvas',{width:im.naturalWidth*k|0,height:im.naturalHeight*k|0});
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    const j=await d.embedJpg(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.85))).arrayBuffer()),s=612/c.width;
+    d.addPage([612,c.height*s]).drawImage(j,{x:0,y:0,width:612,height:c.height*s});
+  }
+  return new Blob([await d.save()],{type:'application/pdf'});
+};
+
+/* ---------- adding, backup ---------- */
+let busy=false;
+const clean=n=>n.replace(/\.[a-z0-9]+$/i,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim()||'Untitled';
+async function addOne(blob,title){
+  const doc=await openPdf(blob),total=doc.numPages,img=await makeCover(doc,1);doc.destroy();
+  const file=await store.addFile(blob.type==='application/pdf'?blob:new Blob([blob],{type:'application/pdf'})),cover=await store.addFile(img);
+  navigator.storage?.persist?.().catch(()=>{});
+  const p={id:uid(),title,composer:'',level:'',status:'',tags:[],fav:false,file,cover,from:1,to:total,total,added:Date.now(),opened:0,view:{}};
+  await store.put(p);return p;
+}
+async function addFiles(list){
+  if(busy||!ready)return;busy=true;
+  const pdfs=[],pics=[];for(const f of list)(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))?pdfs.push(f):/^image\//.test(f.type)&&pics.push(f);
+  const jobs=pdfs.map(f=>[()=>f,clean(f.name),f.name]);if(pics.length)jobs.push([()=>photosToPdf(pics),pics.length>1?'New piece':clean(pics[0].name),'Photos']);
+  const done=[],bad=[];
+  try{
+    for(const[i,[get,title,name]]of jobs.entries()){
+      toast(jobs.length>1?`Adding ${i+1} of ${jobs.length}…`:'Adding your music…',0);
+      try{done.push(await addOne(await get(),title))}catch(e){console.error(e);bad.push(name+': '+(e.message||'could not be saved'))}
+    }
+  }finally{busy=false}
+  if(!jobs.length)return toast('Choose PDF, JPEG or PNG files.');
+  note(bad.join(' '));$('toast').hidden=true;
+  if(done.length===1)edit(done[0]);else if(done.length)toast(done.length+' pieces added. Tap the dots beside a title to add details.');
+}
+async function backup(){
+  if(!pieces.length)return toast('Add some music first.');
+  toast('Preparing your backup…',0);
+  const Z=await lib('jszip.min.js','JSZip'),z=new Z();
+  z.file('catalog.json',JSON.stringify({app:'music-stand',version:1,pieces},null,1));
+  for(const id of new Set(pieces.map(p=>p.file)))z.file('files/'+id+'.pdf',await store.file(id));
+  const data=await z.generateAsync({type:'blob'}),d=new Date(),filename=`sheet-music-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,0)}-${String(d.getDate()).padStart(2,0)}.zip`;
+  if(downloads){try{await downloads.save({filename,data})}catch(e){if(e.code==='declined')return toast('Backup cancelled.');throw e}}
+  else{
+    $('toast').hidden=true;
+    if(!await ask('Your backup is ready',`${pieces.length} ${pieces.length===1?'piece':'pieces'}, ${Math.max(1,Math.round(data.size/1048576))} MB. Choose Save to Files to keep it in iCloud Drive.`,'Save it'))return;
+    const file=new File([data],filename,{type:'application/zip'});
+    if(navigator.maxTouchPoints>1&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return toast('Backup cancelled.');throw e}}
+    else el('a',{href:URL.createObjectURL(data),download:filename}).click();
+  }
+  toast('Backup saved.');
+}
+async function restore(f){
+  toast('Restoring…',0);
+  const Z=await lib('jszip.min.js','JSZip');let z,cat;
+  try{z=await Z.loadAsync(f);cat=JSON.parse(await z.file('catalog.json').async('string'))}catch{throw new Error('That is not a backup from this app.')}
+  const ids={};let n=0;
+  for(const p of cat.pieces){
+    if(pieces.some(x=>x.id===p.id))continue;
+    const src=z.file('files/'+p.file+'.pdf');if(!src)continue;
+    const blob=new Blob([await src.async('arraybuffer')],{type:'application/pdf'});
+    if(!ids[p.file])ids[p.file]=pieces.some(x=>x.file===p.file)?p.file:await store.addFile(blob);
+    const doc=await openPdf(blob),cover=await store.addFile(await makeCover(doc,p.from));doc.destroy();
+    await store.put({...p,file:ids[p.file],cover});n++;
+  }
+  toast(n?`${n} ${n===1?'piece':'pieces'} restored.`:'Everything in that backup is already here.');
+}
+
+/* ---------- library ---------- */
+let filt={};
+const note=m=>{$('note').textContent=m||'';$('note').hidden=!m};
+const GROUPS=[['fav',['Favorites']],['status',['Learning','Can play','Want to learn']],['level',['Easy','Medium','Hard']]];
+const shown=()=>{
+  const q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),s=$('sort').value,cmp=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+  return pieces.filter(p=>{const t=[p.title,p.composer,...p.tags].join(' ').toLowerCase();
+    return q.every(w=>t.includes(w))&&(!filt.fav||p.fav)&&(!filt.status||p.status===filt.status)&&(!filt.level||p.level===filt.level)&&(!filt.tag||p.tags.includes(filt.tag))})
+  .sort((a,b)=>s==='title'?cmp(a.title,b.title):s==='composer'?(!a.composer-!b.composer)||cmp(a.composer,b.composer)||cmp(a.title,b.title):s==='added'?b.added-a.added:Math.max(b.opened,b.added)-Math.max(a.opened,a.added));
+};
+const cards=new Map();
+function card(p){
+  let c=cards.get(p.id);
+  if(!c){
+    const img=el('img',{alt:'',loading:'lazy'}),name=el('span',{className:'name'}),by=el('span',{className:'by'}),fav=el('span',{className:'fav'});
+    const open=el('button',{className:'open'},el('span',{className:'sheet'},img),name,by);
+    const dots=el('button',{className:'edit'});dots.innerHTML='<svg width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
+    open.onclick=()=>play(p.id);dots.onclick=()=>edit(pieces.find(x=>x.id===p.id));
+    const box=el('article',{className:'card'},open,fav,dots);dots.style.top='calc(100% - 52px)';
+    c={box,img,name,by,fav,dots};cards.set(p.id,c);
+  }
+  c.name.textContent=p.title;c.by.textContent=p.composer||'\u00a0';c.fav.hidden=!p.fav;c.dots.ariaLabel='Edit '+p.title;
+  if(c.cover!==p.cover){c.cover=p.cover;coverUrl(p.cover).then(u=>c.img.src=u,()=>c.cover=null)}
+  return c.box;
+}
+function draw(){
+  const any=pieces.length>0;$('empty').hidden=!ready||any;$('tools').hidden=$('surprise').hidden=!any;
+  const list=shown(),kids=list.map(card),w=$('wall');
+  if(kids.length!==w.children.length||kids.some((k,i)=>w.children[i]!==k))w.replaceChildren(...kids);
+  $('none').hidden=!any||list.length>0;
+  const has={fav:pieces.some(p=>p.fav)};
+  const tags=[...new Set(pieces.flatMap(p=>p.tags))].sort((a,b)=>a.localeCompare(b));
+  if(filt.tag&&!tags.includes(filt.tag))delete filt.tag;
+  const btn=(k,v)=>{const val=k==='fav'?true:v,b=el('button',{textContent:v,onclick(){filt[k]===val?delete filt[k]:filt[k]=val;draw()}});b.setAttribute('aria-pressed',filt[k]===val);return b};
+  const x=$('chips').scrollLeft;
+  $('chips').replaceChildren(...GROUPS.flatMap(([k,v])=>v.filter(o=>filt[k]||(k==='fav'?has.fav:pieces.some(p=>p[k]===o))).map(o=>btn(k,o))),...tags.map(t=>btn('tag',t)));
+  $('chips').scrollLeft=x;$('chips').style.display=$('chips').children.length?'':'none';
+}
+$('q').oninput=draw;$('sort').onchange=()=>{pref.set('sort',$('sort').value);draw()};$('sort').value=pref.get('sort')||'recent';
+$('clear').onclick=()=>{filt={};$('q').value='';draw()};
+$('surprise').onclick=()=>{const l=shown();l.length?play(l[Math.random()*l.length|0].id):toast('Nothing matches your filters.')};
+$('add').onclick=$('add2').onclick=()=>ready?$('file').click():toast('Still opening your library…');
+$('file').onchange=e=>{const l=[...e.target.files];e.target.value='';if(l.length)addFiles(l)};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(cur)return;const l=[...e.dataTransfer.files];if(l.length)addFiles(l)});
+
+/* ---------- edit ---------- */
+let ed=null;
+const F=['title','composer','level','status','tags','from','to'];
+function edit(p,vals){
+  ed=p;$('e-h').textContent=p.isNew?'Another piece from this file':'Piece details';
+  for(const k of F)$('e-'+k).value=vals?vals[k]:k==='tags'?p.tags.join(', '):p[k];
+  $('e-from').max=$('e-to').max=p.total;$('e-pages').textContent=p.total>1?`This file has ${p.total} pages. For a book, set where this piece starts and ends.`:'This file has 1 page.';
+  $('composers').replaceChildren(...[...new Set(pieces.map(x=>x.composer).filter(Boolean))].map(value=>el('option',{value})));
+  $('e-err').hidden=true;$('e-split').hidden=p.isNew||p.total<2;$('e-del').hidden=!!p.isNew;
+  if(!$('edit').open)$('edit').showModal();
+}
+$('edit').onclose=()=>ed=null;$('e-cancel').onclick=()=>$('edit').close();
+$('ef').onsubmit=async e=>{
+  e.preventDefault();const p=ed,from=+$('e-from').value,to=+$('e-to').value,title=$('e-title').value.trim(),err=m=>{$('e-err').textContent=m;$('e-err').hidden=false};
+  if(!title)return err('Give the piece a title.');
+  if(!(Number.isInteger(from)&&Number.isInteger(to)&&from>=1&&to>=from&&to<=p.total))return err(`Pages must run from 1 to ${p.total}, with the first page before the last.`);
+  const tags=[...new Set($('e-tags').value.split(',').map(t=>t.trim()).filter(Boolean))],n={...p,title,composer:$('e-composer').value.trim(),level:$('e-level').value,status:$('e-status').value,tags,from,to};
+  delete n.isNew;$('edit').close();
+  try{
+    if(p.isNew||from!==p.from){const doc=await openPdf(await store.file(p.file));n.cover=await store.addFile(await makeCover(doc,from));doc.destroy();if(!p.isNew)store.dropFile(p.cover)}
+    await store.put(n);toast('Saved.',1800);
+  }catch(x){oops(x)}
+};
+$('e-split').onclick=()=>{const s=Math.min(ed.to+1,ed.total);edit({...ed,isNew:true,id:uid(),title:'',level:'',status:'',tags:[...ed.tags],fav:false,from:s,to:ed.total,added:Date.now(),opened:0,view:{}});$('e-title').focus()};
+const ask=(h,p,y)=>new Promise(r=>{$('a-h').textContent=h;$('a-p').textContent=p;$('a-yes').textContent=y;let v=false;$('a-yes').onclick=()=>{v=true;$('ask').close()};$('a-no').onclick=()=>$('ask').close();$('ask').onclose=()=>r(v);$('ask').showModal()});
+$('e-del').onclick=async()=>{const p=ed;if(await ask('Delete this piece?',pieces.some(x=>x!==p&&x.file===p.file)?`“${p.title}” will leave your library. Other pieces from the same file stay.`:`“${p.title}” and its PDF will be removed from this app for good.`,'Delete')){$('edit').close();store.drop(p).then(()=>toast('Deleted.'),oops)}};
+$('more').onclick=()=>{$('m-where').textContent=cloud?'Your music is saved privately with this app in your Claude account, so it opens on any device you sign in on.':'Your music is saved on this device only. Deleting the app or clearing its data removes it, so keep a backup.';$('menu').showModal()};
+$('m-close').onclick=()=>$('menu').close();$('m-back').onclick=()=>{$('menu').close();backup().catch(oops)};$('m-rest').onclick=()=>{$('menu').close();$('zip').click()};
+$('zip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f).catch(oops)};
+
+/* ---------- music stand ---------- */
+const stage=$('stage');
+let cur=null,pos={p:1,k:0},queue=Promise.resolve(),quietT,lock=null;
+const wide=()=>stage.clientWidth>stage.clientHeight;
+const mode=()=>{const v=cur.piece.view||{};return wide()?v.land||(stage.clientWidth>=1100?'two':'wide'):v.port||'full'};
+const trimmed=()=>cur.piece.view?.trim!==false;
+/* Finds the box holding the ink, and how much ink each row has (used to cut between staves). */
+function info(n){
+  const c=cur;return c.info[n]??=(async()=>{
+    const page=await c.doc.getPage(n),v=page.getViewport({scale:1}),s=500/v.width,cv=await paint(page,page.getViewport({scale:s})),W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data;
+    const rows=new Uint16Array(H),cols=new Uint16Array(W),m=Math.round(W*.012);
+    for(let y=m;y<H-m;y++)for(let x=m,i=(y*W+m)*4;x<W-m;x++,i+=4)if(d[i]*.3+d[i+1]*.6+d[i+2]*.1<150){rows[y]++;cols[x]++}
+    const a=r=>{let i=0,j=r.length-1;while(i<j&&r[i]<2)i++;while(j>i&&r[j]<2)j--;return[i,j]},[y0,y1]=a(rows),[x0,x1]=a(cols),pad=W*.014;
+    let box={x:Math.max(0,x0-pad)/s,y:Math.max(0,y0-pad)/s};box.w=Math.min(W,x1+pad)/s-box.x;box.h=Math.min(H,y1+pad)/s-box.y;
+    if(box.w<v.width*.3||box.h<v.height*.08)box={x:0,y:0,w:v.width,h:v.height};
+    cv.width=0;return{page,rows,s,box,all:{x:0,y:0,w:v.width,h:v.height}};
+  })();
+}
+async function place(n,W,H,fit){const i=await info(n),b=trimmed()?i.box:i.all,z=fit==='w'?W/b.w:Math.min(W/b.w,H/b.h);return{n,i,b,z,w:b.w*z,h:b.h*z}}
+/* Keeps a few finished pages in memory so turns are instant. */
+async function sheet(q){
+  const c=cur,r=Math.min(devicePixelRatio||1,2.5),z=q.z*r,key=q.n+':'+z.toFixed(4)+trimmed();
+  let e=c.cache.get(key);if(e)c.cache.delete(key);else e=paint(q.i.page,cropView(q,z));
+  c.cache.set(key,e);
+  while(c.cache.size>6){const[k,o]=c.cache.entries().next().value;c.cache.delete(k);o.then(v=>{if(!v.isConnected)v.width=0},()=>{})}
+  const cv=await e;cv.style.width=q.w+'px';cv.style.height=q.h+'px';return cv;
+}
+const cropView=(q,z)=>{const v=q.i.page.getViewport({scale:z,offsetX:-q.b.x*z,offsetY:-q.b.y*z});return Object.assign(v,{width:q.b.w*z,height:q.b.h*z})};
+const parts=async n=>{const q=await place(n,stage.clientWidth,0,'w'),H=stage.clientHeight;return{q,H,n:q.h<=H+1?1:Math.ceil((q.h-.12*H)/(.88*H))}};
+const put=(cv,x,y)=>{cv.style.left=x+'px';cv.style.top=y+'px';return cv};
+async function layout(p){
+  const W=stage.clientWidth,H=stage.clientHeight,{from,to}=cur.piece,m=mode();
+  if(m==='two'){
+    const w=W/2-6,qs=[await place(p.p,w,H)];if(p.p<to)qs.push(await place(p.p+1,w,H));
+    const cs=await Promise.all(qs.map(sheet));
+    return qs.length<2?[put(cs[0],(W-qs[0].w)/2,(H-qs[0].h)/2)]:[put(cs[0],W/2-6-qs[0].w,(H-qs[0].h)/2),put(cs[1],W/2+6,(H-qs[1].h)/2)];
+  }
+  if(m==='wide'){const t=await parts(p.p),cv=await sheet(t.q);return[put(cv,0,t.n<2?(H-t.q.h)/2:-p.k*(t.q.h-H)/(t.n-1))]}
+  const a=await place(p.p,W,H),ca=await sheet(a);put(ca,(W-a.w)/2,(H-a.h)/2);
+  if(!p.k)return[ca];
+  const b=await place(p.p+1,W,H),cb=await sheet(b),ink=(q,y)=>{const r=(q.b.y+(y-(H-q.h)/2)/q.z)*q.i.s|0;let t=0;for(let i=r-2;i<=r+2;i++)t+=q.i.rows[i]||0;return t};
+  let best=H/2,cost=1e9;for(let y=H*.36;y<H*.64;y+=3){const c=ink(a,y)+ink(b,y)+Math.abs(y-H/2)/H*60;if(c<cost){cost=c;best=y}}
+  put(cb,(W-b.w)/2,(H-b.h)/2);put(ca,(W-a.w)/2,(H-a.h)/2-best);
+  const top=el('div',{className:'slice'},cb),bot=el('div',{className:'slice'},ca),cut=el('div',{className:'cut'});
+  top.style.top=0;top.style.height=best+'px';bot.style.top=best+'px';bot.style.bottom=0;cut.style.top=best+'px';return[top,bot,cut];
+}
+async function step(p,d){
+  const{from,to}=cur.piece,m=mode();
+  if(m==='two'){const n=p.p+2*d;return d>0?(n<=to?{p:n,k:0}:null):p.p>from?{p:Math.max(from,n),k:0}:null}
+  if(m==='full'){const n=p.p+d;return n>=from&&n<=to?{p:n,k:0}:null}
+  if(m==='half'){if(d>0)return p.p>=to?null:p.k?{p:p.p+1,k:0}:{p:p.p,k:1};return p.k?{p:p.p,k:0}:p.p>from?{p:p.p-1,k:1}:null}
+  const k=p.k+d;if(k>=0&&k<(await parts(p.p)).n)return{p:p.p,k};
+  const n=p.p+d;return n<from||n>to?null:{p:n,k:d>0?0:(await parts(n)).n-1};
+}
+async function show(p){
+  const c=cur,kids=await layout(p);if(cur!==c)return;
+  pos=p;stage.replaceChildren(...kids);$('wait').textContent='';
+  const{from,to}=c.piece,n=p.p-from+1,t=to-from+1;$('jump').value=n;$('pno').textContent=(mode()==='two'&&p.p<to?`${n}–${n+1}`:n)+' of '+t;
+}
+const run=f=>queue=queue.then(()=>cur&&f()).catch(e=>{console.error(e);if(cur){$('wait').textContent='This page could not be drawn. '+(e.message||'');loud(true)}});
+/* Draws the next page off screen once the current one is up. */
+const ahead=()=>{const c=cur;clearTimeout(ahead.t);ahead.t=setTimeout(()=>run(async()=>{if(cur!==c)return;const n=mode()==='two'?[2,3]:[1];for(const d of n){const q=pos.p+d;if(q>c.piece.to)continue;const W=stage.clientWidth,H=stage.clientHeight,m=mode();await sheet(await(m==='wide'?place(q,W,0,'w'):place(q,m==='two'?W/2-6:W,H)))}}),60)};
+const turn=d=>{run(async()=>{const p=await step(pos,d);if(p)await show(p);else toast(d>0?'End of the piece':'First page',1200)});ahead()};
+function loud(stay){$('play').classList.remove('quiet');clearTimeout(quietT);if(!stay)quietT=setTimeout(()=>{if($('bar').contains(document.activeElement)||document.activeElement===$('jump'))stage.focus();$('play').classList.add('quiet')},4000)}
+function bar(){
+  const p=cur.piece,m=mode(),L=wide();$('ptitle').textContent=p.composer?p.title+' · '+p.composer:p.title;
+  $('mA').textContent=L?'Two pages':'Whole page';$('mB').textContent=L?'One, enlarged':'Half turns';
+  $('mA').setAttribute('aria-pressed',m===(L?'two':'full'));$('mB').setAttribute('aria-pressed',m===(L?'wide':'half'));
+  $('trim').setAttribute('aria-pressed',trimmed());$('heart').setAttribute('aria-pressed',!!p.fav);
+  $('jump').max=p.to-p.from+1;$('foot').hidden=p.to===p.from;
+}
+const setView=v=>{cur.piece={...cur.piece,view:{...cur.piece.view,...v}};store.put(cur.piece).catch(oops);bar();run(()=>show({p:pos.p,k:0}));ahead();loud()};
+const awake=async()=>{if(!cur||lock||document.hidden)return;try{const c=cur,l=await navigator.wakeLock.request('screen');if(cur!==c||lock)return l.release();lock=l;l.onrelease=()=>lock=null}catch{if(!pref.get('dim')){pref.set('dim',1);toast('This view can’t keep the screen on. In iPad Settings, set Auto-Lock to a longer time while you play.',9000)}}};
+async function play(id,page){
+  const piece=pieces.find(p=>p.id===id);if(!piece||cur)return;
+  const c=cur={piece:{...piece,opened:Date.now()},info:{},cache:new Map()};pos={p:Math.min(piece.to,Math.max(piece.from,page||piece.from)),k:0};
+  stage.replaceChildren();$('wait').textContent='Opening '+piece.title+'…';$('play').hidden=false;$('lib').inert=true;document.body.style.overflow='hidden';bar();loud();stage.focus();awake();
+  try{c.doc=await openPdf(await store.file(piece.file))}catch(e){if(cur===c){$('wait').textContent=e.message;loud(true)}return}
+  if(cur!==c)return c.doc.destroy();
+  run(()=>show(pos));ahead();store.put(c.piece).catch(console.warn);
+  if(!pref.get('hint'))$('hint').hidden=false;
+}
+function leave(){
+  const c=cur;if(!c)return;cur=null;clearTimeout(quietT);$('play').hidden=true;$('hint').hidden=true;$('lib').inert=false;document.body.style.overflow='';stage.replaceChildren();
+  lock?.release();lock=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  queue=queue.then(async()=>{for(const e of c.cache.values())await e.then(v=>v.width=0,()=>{});c.doc?.destroy()}).catch(()=>{});
+  cards.get(c.piece.id)?.box.querySelector('.open').focus({preventScroll:true});
+}
+let dn=null;
+stage.onpointerdown=e=>{dn=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,t:Date.now()}:null};
+stage.onpointercancel=()=>dn=null;
+stage.onpointerup=e=>{
+  if(!dn||!cur)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;dn=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return turn(dx<0?1:-1);
+  if(Math.hypot(dx,dy)>30)return;const r=stage.getBoundingClientRect();
+  if(e.clientY-r.top<r.height*.18){if($('play').classList.contains('quiet'))loud();else{clearTimeout(quietT);$('play').classList.add('quiet')}return}
+  $('play').classList.add('quiet');turn(e.clientX-r.left<r.width*.32?-1:1);
+};
+$('hint').onclick=()=>{$('hint').hidden=true;pref.set('hint',1);stage.focus()};
+addEventListener('keydown',e=>{
+  if(!cur||e.metaKey||e.ctrlKey||e.altKey)return;const onBtn=e.target.closest?.('#bar button,#jump');
+  if(e.key==='Escape')return leave();if(e.key==='Tab')return loud();
+  const d={ArrowRight:1,ArrowDown:1,PageDown:1,' ':1,Enter:1,ArrowLeft:-1,ArrowUp:-1,PageUp:-1}[e.key];
+  if(!d||(onBtn&&(e.key===' '||e.key==='Enter'||e.target===$('jump'))))return;
+  e.preventDefault();if(e.repeat)return;if(!$('hint').hidden)$('hint').click();turn(d);
+});
+$('back').onclick=leave;$('mA').onclick=()=>setView(wide()?{land:'two'}:{port:'full'});$('mB').onclick=()=>setView(wide()?{land:'wide'}:{port:'half'});
+$('trim').onclick=()=>setView({trim:!trimmed()});
+$('heart').onclick=()=>{cur.piece={...cur.piece,fav:!cur.piece.fav};store.put(cur.piece).catch(oops);bar();loud()};
+$('jump').oninput=()=>{const v=+$('jump').value;$('pno').textContent=v;loud()};$('jump').onchange=()=>{const v=+$('jump').value;run(()=>show({p:cur.piece.from+v-1,k:0}));ahead();stage.focus()};
+$('full').hidden=!document.fullscreenEnabled||matchMedia('(display-mode:standalone)').matches;$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('play').requestFullscreen().catch(()=>{$('full').hidden=true;toast('Full screen is not available here.')});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(cur?.doc){bar();run(()=>show({p:pos.p,k:0}));ahead()}},150)});ro.observe(stage);
+
+/* ---------- start ---------- */
+navigator.serviceWorker?.register('sw.js').catch(e=>console.warn('Offline use is off:',e));
+{ // the empty music desk
+  const st=(x,y,w,n)=>{let s='';for(let i=0;i<n;i++)for(let l=0;l<5;l++)s+=`<path d="M${x} ${y+i*34+l*4}h${w}" stroke="#17110f" stroke-width=".8"/>`;return s};
+  const notes=(x,y,a)=>a.map((v,i)=>`<g transform="translate(${x+i*17} ${y+v})"><ellipse rx="4" ry="2.9" transform="rotate(-20)" fill="#17110f"/><path d="M3.6 -1v-15" stroke="#17110f" stroke-width="1.2"/></g>`).join('');
+  let k='';for(let i=0;i<28;i++)k+=`<path d="M${22+i*22.72} 262h21.7v62h-21.7z" fill="#fffaf0"/>`;
+  for(let i=0;i<27;i++)if([0,1,3,4,5].includes(i%7))k+=`<path d="M${22+i*22.72+15.5} 262h13v38h-13z" fill="#17110f"/>`;
+  $('desk').innerHTML=`<path d="M0 226h680v104H0z" fill="#17110f"/><path d="M60 40h560l20 180H40z" fill="#241a18"/><path d="M34 214h612v14H34z" fill="#3a2b28"/>
+  <g transform="rotate(-3 220 130)"><path d="M130 12h156v202H130z" fill="#efe4d6"/></g><g transform="rotate(3 460 130)"><path d="M394 12h156v202H394z" fill="#efe4d6"/></g>
+  <path d="M256 4h168v210H256z" fill="#fff"/><path d="M302 22h76" stroke="#17110f" stroke-width="5"/>${st(272,48,136,5)}${notes(286,60,[4,0,-4,-8,-4,0,4])}${notes(286,94,[-8,-4,0,4,0,-4,-8])}${notes(286,128,[4,4,-4,-4,0,0,4])}${notes(286,162,[0,-4,-8,-4,0,4,4])}${notes(286,196,[4,0,-4,0,4])}
+  <path d="M16 252h648v10H16z" fill="#c81e3a"/>${k}`;
+}
+const hot=window.claude?.hot;let want=null;
+hot?.snapshot?.(()=>({q:$('q').value,filt,play:cur&&{id:cur.piece.id,page:pos.p},edit:ed&&!ed.isNew?{id:ed.id,v:Object.fromEntries(F.map(k=>[k,$('e-'+k).value]))}:null}));
+const resume=()=>{if(!want||!ready)return;const w=want;want=null;$('q').value=w.q||'';filt=w.filt||{};draw();if(w.play)play(w.play.id,w.play.page);else if(w.edit){const p=pieces.find(x=>x.id===w.edit.id);if(p)edit(p,w.edit.v)}};
+hot?.ready?.(d=>{if(d&&'q'in d){want=d;resume()}});
+const local=async()=>{pieces=await tx('pieces','readonly',s=>s.getAll());ready=true;note('');draw();resume()};
+(async()=>{
+  note('Opening your library…');
+  if(!window.claude?.use)return local().catch(()=>note('This browser is blocking storage, so music can’t be saved here. Turn off private browsing and reopen.'));
+  const slow=setTimeout(()=>note('Your library is taking a while to load. Check your connection.'),10000);
+  claude.use('downloads').then(d=>downloads=d);
+  const[db,assets]=await Promise.all([claude.use('db'),claude.use('assets')]);
+  if(!db||!assets){clearTimeout(slow);return note('Your library can’t be reached here. Open this page in Claude, signed in to your own account.')}
+  cloud={db,assets};let live=false;
+  db.collection('pieces').onSnapshot(s=>{
+    if(s.metadata.fromCache&&s.empty)return;
+    pieces=s.docs.map(d=>({...d.data(),id:d.id}));
+    if(!s.metadata.fromCache&&!live){live=true;clearTimeout(slow);note('')}
+    ready=true;draw();resume();
+  },e=>{clearTimeout(slow);console.error(e);note('The connection to your library was lost. Reopen the page to continue.')});
+})();
+}
+</script>
+</body></html>
